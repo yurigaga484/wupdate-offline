@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Client Envanteri</h2>
+<table>
+  <tr><th>Bilgisayar</th><th>Ürün</th><th>Build</th><th>Mimari</th><th>Kurulu KB</th><th>Eksik KB</th><th>Son tarama</th></tr>
+  {% for c in computers %}
+  <tr><td>{{ c.computer_name }}</td><td>{{ c.product }}</td><td>{{ c.build_number }}</td><td>{{ c.architecture }}</td><td>{{ c.installed_count }}</td><td>{{ c.missing_count }}</td><td>{{ c.scanned_at }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

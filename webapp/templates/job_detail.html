@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+{% if job %}
+<h2>İş #{{ job.id }} - {{ job.kind }}</h2>
+<table>
+  <tr><th>Durum</th><td>{{ job.status }}</td></tr>
+  <tr><th>Return code</th><td>{{ job.return_code }}</td></tr>
+  <tr><th>Başlangıç</th><td>{{ job.started_at }}</td></tr>
+  <tr><th>Bitiş</th><td>{{ job.finished_at }}</td></tr>
+  <tr><th>Komut</th><td>{{ job.command }}</td></tr>
+</table>
+<h3>stdout</h3><pre>{{ job.stdout }}</pre>
+<h3>stderr</h3><pre>{{ job.stderr }}</pre>
+{% else %}
+<p>İş bulunamadı.</p>
+{% endif %}
+{% endblock %}

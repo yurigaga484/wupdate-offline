@@ -1,0 +1,18 @@
+{
+  "generatedAt": "2026-06-29T00:00:00Z",
+  "source": "WSUS/Microsoft Update Catalog export",
+  "updates": [
+    {
+      "kb": "KB5039212",
+      "title": "Windows 11 cumulative update example",
+      "products": ["Windows 11"],
+      "architectures": ["x64"],
+      "osBuildMin": "22621",
+      "osBuildMax": "22631",
+      "url": "https://catalog.s.download.windowsupdate.com/example/windows11-kb5039212-x64.msu",
+      "sha256": "REPLACE_WITH_REAL_SHA256",
+      "fileName": "windows11-kb5039212-x64.msu",
+      "supersedes": []
+    }
+  ]
+}
