@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Eksik güncelleme raporu</h2>
+<table>
+  <tr><th>KB</th><th>Başlık</th><th>Etkilenen client</th></tr>
+  {% for row in missing %}
+  <tr><td>{{ row.kb }}</td><td>{{ row.title }}</td><td>{{ row.affected }}</td></tr>
+  {% endfor %}
+</table>
+<h2>Ürün kırılımı</h2>
+<table>
+  <tr><th>Ürün</th><th>Client sayısı</th><th>Toplam eksik kayıt</th></tr>
+  {% for row in by_product %}
+  <tr><td>{{ row.product }}</td><td>{{ row.total }}</td><td>{{ row.missing_total or 0 }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}
