@@ -20,7 +20,12 @@ Set-StrictMode -Version Latest
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $manifest = Get-Content -Path (Join-Path $root 'download-manifest.json') -Raw | ConvertFrom-Json
 $computerName = $env:COMPUTERNAME
-$plan = $manifest.perComputer | Where-Object { $_.computerName -eq $computerName }
+$computerShortName = ($computerName -split '\.')[0]
+$plan = $manifest.perComputer | Where-Object {
+    $_.computerName -eq $computerName -or
+    $_.computerName -eq $computerShortName -or
+    (($_.computerName -split '\.')[0]) -eq $computerShortName
+}
 
 if (-not $plan) {
     Write-EventLog -LogName Application -Source 'Windows PowerShell' -EntryType Information -EventId 3001 -Message "WUpdateOffline: No plan found for $computerName."
@@ -32,6 +37,11 @@ if ($DeferHours -gt 0) {
 }
 
 foreach ($update in $plan.missingUpdates) {
+    if (-not $update.fileName) {
+        Write-EventLog -LogName Application -Source 'Windows PowerShell' -EntryType Warning -EventId 3002 -Message "WUpdateOffline: No downloadable file was found for $($update.kb) on $computerName."
+        continue
+    }
+
     $file = Join-Path $root $update.fileName
     if ($file -like '*.msu') {
         Start-Process -FilePath 'wusa.exe' -ArgumentList "`"$file`" /quiet /norestart" -Wait

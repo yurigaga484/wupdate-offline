@@ -73,6 +73,8 @@ function Invoke-WuoOfflineScan {
                             DownloadUrls = @($downloadUrls)
                         }
                     }
+
+                    $serviceManager.RemoveService($service.ServiceID)
                 }
 
                 [pscustomobject]@{
@@ -161,11 +163,6 @@ function Test-WuoUpdateApplies {
         return $false
     }
 
-    $supersededInstalled = @($Update.supersedes | Where-Object { $installed -contains [string]$_ })
-    if ($supersededInstalled.Count -gt 0) {
-        return $false
-    }
-
     $true
 }
 
@@ -207,24 +204,39 @@ function New-WuoDownloadManifest {
         else {
             foreach ($update in @($computer.MissingUpdates)) {
                 $kb = @($update.KbArticleIds | Select-Object -First 1)
-                foreach ($url in @($update.DownloadUrls)) {
-                    $fileName = Split-Path -Path ([uri]$url).AbsolutePath -Leaf
+                $downloadUrls = @($update.DownloadUrls)
+                if ($downloadUrls.Count -eq 0) {
                     [pscustomobject]@{
                         computerName = $computer.ComputerName
                         kb = if ($kb) { $kb[0] } else { $update.UpdateId }
                         title = $update.Title
-                        url = $url
+                        url = $null
                         sha256 = $null
-                        fileName = $fileName
+                        fileName = $null
                         product = $computer.OperatingSystem.Product
                         buildNumber = $computer.OperatingSystem.BuildNumber
+                    }
+                }
+                else {
+                    foreach ($url in $downloadUrls) {
+                        $fileName = Split-Path -Path ([uri]$url).AbsolutePath -Leaf
+                        [pscustomobject]@{
+                            computerName = $computer.ComputerName
+                            kb = if ($kb) { $kb[0] } else { $update.UpdateId }
+                            title = $update.Title
+                            url = $url
+                            sha256 = $null
+                            fileName = $fileName
+                            product = $computer.OperatingSystem.Product
+                            buildNumber = $computer.OperatingSystem.BuildNumber
+                        }
                     }
                 }
             }
         }
     }
 
-    $downloads = $items | Group-Object -Property url | ForEach-Object {
+    $downloads = $items | Where-Object { $_.url } | Group-Object -Property url | ForEach-Object {
         $first = $_.Group[0]
         [pscustomobject]@{
             kb = $first.kb
@@ -278,7 +290,12 @@ function Install-WuoOfflineBundle {
     $manifest = Get-Content -Path $manifestPath -Raw | ConvertFrom-Json
 
     foreach ($computer in $ComputerName) {
-        $computerPlan = @($manifest.perComputer | Where-Object { $_.computerName -eq $computer })
+        $computerShortName = ($computer -split '\.')[0]
+        $computerPlan = @($manifest.perComputer | Where-Object {
+            $_.computerName -eq $computer -or
+            $_.computerName -eq $computerShortName -or
+            (($_.computerName -split '\.')[0]) -eq $computerShortName
+        })
         if (-not $computerPlan) {
             Write-Warning "No missing update plan found for $computer."
             continue

@@ -79,7 +79,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     @app.post("/actions/wsusscn2")
     def download_wsusscn2():
-        output_path = Path(request.form.get("output_path") or WSUS_CAB_PATH)
+        output_path = resolve_repo_path(request.form.get("output_path"), WSUS_CAB_PATH)
         command = [get_powershell(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(WSUS_CAB_SCRIPT), "-OutputPath", str(output_path)]
         job_id = run_process_job("download-wsusscn2", command)
         flash(f"wsusscn2.cab indirme/güncelleme işi tamamlandı: #{job_id}. Sonuç ve doğrulama bilgileri iş detayında görünebilir.", "success")
@@ -92,7 +92,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             flash("En az bir bilgisayar adı girin.", "error")
             return redirect(url_for("actions"))
         output = DATA_DIR / "outgoing" / "scan-results.json"
-        cab_path = Path(request.form.get("wsus_cab_path") or WSUS_CAB_PATH)
+        cab_path = resolve_repo_path(request.form.get("wsus_cab_path"), WSUS_CAB_PATH)
         cab_arg = f" -WsusScanCabPath {quote_ps(str(cab_path))}" if cab_path.exists() else ""
         ps = (
             f"Import-Module {quote_ps(str(MODULE_PATH))}; "
@@ -106,9 +106,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     @app.post("/actions/manifest")
     def manifest():
-        scan_path = Path(request.form.get("scan_path") or DATA_DIR / "incoming" / "scan-results.json")
-        db_path_raw = request.form.get("update_db_path")
-        db_path = Path(db_path_raw) if db_path_raw else None
+        scan_path = resolve_repo_path(request.form.get("scan_path"), DATA_DIR / "incoming" / "scan-results.json")
+        db_path_raw = (request.form.get("update_db_path") or "").strip()
+        db_path = resolve_repo_path(db_path_raw, None) if db_path_raw else None
         output = DATA_DIR / "outgoing" / "download-manifest.json"
         db_arg = f" -UpdateDatabasePath {quote_ps(str(db_path))}" if db_path and db_path.exists() else ""
         ps = (
@@ -123,8 +123,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     @app.post("/actions/bundle")
     def bundle():
-        manifest_path = Path(request.form.get("manifest_path") or DATA_DIR / "outgoing" / "download-manifest.json")
-        bundle_path = Path(request.form.get("bundle_path") or DATA_DIR / "outgoing" / "offline-bundle")
+        manifest_path = resolve_repo_path(request.form.get("manifest_path"), DATA_DIR / "outgoing" / "download-manifest.json")
+        bundle_path = resolve_repo_path(request.form.get("bundle_path"), DATA_DIR / "outgoing" / "offline-bundle")
         command = [get_powershell(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(BUNDLE_SCRIPT), "-ManifestPath", str(manifest_path), "-BundlePath", str(bundle_path)]
         job_id = run_process_job("bundle", command)
         flash(f"Bundle indirme işi çalıştırıldı: #{job_id}", "success")
@@ -135,7 +135,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         computers = parse_lines(request.form.get("computers", ""))
         install_at = request.form.get("install_at")
         defer_hours = int(request.form.get("defer_hours") or 0)
-        bundle_path = Path(request.form.get("bundle_path") or DATA_DIR / "incoming" / "offline-bundle")
+        bundle_path = resolve_repo_path(request.form.get("bundle_path"), DATA_DIR / "incoming" / "offline-bundle")
         if not computers or not install_at:
             flash("Dağıtım için bilgisayar listesi ve kurulum zamanı zorunlu.", "error")
             return redirect(url_for("actions"))
@@ -268,6 +268,7 @@ def refresh_scan_results(path: Path) -> None:
                     len(missing_updates),
                 ),
             )
+            con.execute("DELETE FROM missing_updates WHERE computer_name = ?", (computer_name,))
             for update in missing_updates:
                 kb_ids = update.get("KbArticleIds", [])
                 kb = kb_ids[0] if kb_ids else update.get("UpdateId")
@@ -305,6 +306,14 @@ def load_summary() -> dict[str, int]:
 
 def parse_lines(value: str) -> list[str]:
     return [line.strip() for line in value.replace(",", "\n").splitlines() if line.strip()]
+
+
+def resolve_repo_path(value: str | None, default: Path | None) -> Path:
+    raw = value.strip() if value else ""
+    path = Path(raw) if raw else default
+    if path is None:
+        raise ValueError("Path value is required.")
+    return path if path.is_absolute() else ROOT / path
 
 
 def quote_ps(value: str) -> str:
